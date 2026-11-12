@@ -14,6 +14,9 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
+    <!-- Google reCAPTCHA v2 -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+
     @vite(['resources/css/app.css'])
     
     <style>
@@ -164,8 +167,9 @@
                 @endif
 
                 <!-- Form -->
-                <form method="POST" action="{{ route('login') }}" class="space-y-4">
+                <form id="loginForm" method="POST" action="{{ route('login') }}" class="space-y-4">
                     @csrf
+                    <input type="hidden" name="g-recaptcha-response" id="g-recaptcha-response">
 
                     <!-- Email Input -->
                     <div>
@@ -229,7 +233,9 @@
 
                     <!-- Submit Button -->
                     <button 
-                        type="submit" 
+                        type="button" 
+                        id="btnSubmitLogin"
+                        onclick="handleLoginSubmit(event)"
                         class="w-full py-3.5 bg-brand-green hover:bg-brand-green-dark text-white font-bold text-sm rounded-xl transition shadow-lg shadow-brand-green/20 hover:shadow-xl hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
                     >
                         <i class="fas fa-arrow-right-to-bracket"></i> Masuk ke Akun
@@ -281,7 +287,46 @@
 
     </div>
 
-    <!-- Password visibility toggle script -->
+    <!-- Modal Popup Google reCAPTCHA v2 -->
+    <div id="captchaModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm hidden transition-opacity duration-200 p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl border border-slate-100 transform transition-all text-center relative animate-in fade-in zoom-in-95">
+            <!-- Close button -->
+            <button type="button" onclick="closeCaptchaModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 transition">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <!-- Icon & Header -->
+            <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-brand-green flex items-center justify-center mx-auto mb-3.5 border border-emerald-100">
+                <i class="fas fa-shield-halved text-2xl text-brand-green"></i>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold font-display text-slate-900 mb-1">Verifikasi Keamanan</h3>
+            <p class="text-xs text-slate-500 mb-5 leading-relaxed">
+                Harap centang verifikasi di bawah ini untuk memastikan Anda bukan robot sebelum masuk ke akun.
+            </p>
+
+            <!-- reCAPTCHA Container -->
+            <div class="flex justify-center mb-4 overflow-hidden">
+                <div class="g-recaptcha" 
+                     data-sitekey="{{ config('services.recaptcha.site_key') }}" 
+                     data-callback="onCaptchaVerified" 
+                     data-expired-callback="onCaptchaExpired">
+                </div>
+            </div>
+
+            <!-- Success Notice -->
+            <div id="captchaSuccessNotice" class="hidden mb-4 p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-semibold flex items-center justify-center gap-2">
+                <i class="fas fa-circle-check text-emerald-600"></i> Terverifikasi! Mengalihkan...
+            </div>
+
+            <div class="flex justify-center">
+                <button type="button" onclick="closeCaptchaModal()" class="px-5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition">
+                    Batal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
     <script>
         function togglePasswordVisibility(inputId, iconId) {
             const input = document.getElementById(inputId);
@@ -296,6 +341,66 @@
                 icon.classList.add('fa-eye');
             }
         }
+
+        // Logic saat tombol "Masuk ke Akun" ditekan
+        function handleLoginSubmit(e) {
+            if (e) e.preventDefault();
+
+            const form = document.getElementById('loginForm');
+            const email = document.getElementById('email');
+            const password = document.getElementById('password');
+            const captchaToken = document.getElementById('g-recaptcha-response').value;
+
+            // Validasi input email dan password terlebih dahulu
+            if (!email.reportValidity() || !password.reportValidity()) {
+                return;
+            }
+
+            // Jika token captcha belum ada, tampilkan modal popup Captcha
+            if (!captchaToken) {
+                document.getElementById('captchaModal').classList.remove('hidden');
+            } else {
+                form.submit();
+            }
+        }
+
+        // Dipanggil otomatis saat user mencentang reCAPTCHA
+        function onCaptchaVerified(token) {
+            document.getElementById('g-recaptcha-response').value = token;
+            const notice = document.getElementById('captchaSuccessNotice');
+            if (notice) notice.classList.remove('hidden');
+
+            setTimeout(() => {
+                document.getElementById('captchaModal').classList.add('hidden');
+                document.getElementById('loginForm').submit();
+            }, 500);
+        }
+
+        // Dipanggil jika token captcha kadaluarsa
+        function onCaptchaExpired() {
+            document.getElementById('g-recaptcha-response').value = '';
+            const notice = document.getElementById('captchaSuccessNotice');
+            if (notice) notice.classList.add('hidden');
+        }
+
+        // Tutup modal
+        function closeCaptchaModal() {
+            document.getElementById('captchaModal').classList.add('hidden');
+        }
+
+        // Allow Enter key in password field to trigger captcha check
+        document.getElementById('password').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleLoginSubmit(e);
+            }
+        });
+        document.getElementById('email').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleLoginSubmit(e);
+            }
+        });
     </script>
 </body>
 

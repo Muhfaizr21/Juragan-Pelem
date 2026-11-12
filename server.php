@@ -19,8 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // Serve static files with CORS headers & correct MIME types
 if ($uri !== '/' && file_exists($publicPath.$uri)) {
     header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-    header('Access-Control-Allow-Headers: *');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept, Origin');
     $ext = strtolower(pathinfo($uri, PATHINFO_EXTENSION));
     $mimeTypes = [
         'css'   => 'text/css; charset=UTF-8',

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 use App\Models\Pengguna; // Pastikan model Pengguna digunakan
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -29,7 +31,36 @@ class AuthenticatedSessionController extends Controller
         $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
+            'g-recaptcha-response' => ['required'],
+        ], [
+            'g-recaptcha-response.required' => 'Verifikasi keamanan (Captcha) wajib diselesaikan.',
         ]);
+
+        // Verifikasi ke server Google reCAPTCHA
+        $secretKey = config('services.recaptcha.secret_key');
+        if (!empty($secretKey)) {
+            try {
+                $recaptchaResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+                    'secret' => $secretKey,
+                    'response' => $request->input('g-recaptcha-response'),
+                    'remoteip' => $request->ip(),
+                ]);
+
+                if (!$recaptchaResponse->successful() || !($recaptchaResponse->json('success') ?? false)) {
+                    Log::warning('reCAPTCHA verification failed for web login', [
+                        'ip' => $request->ip(),
+                        'email' => $request->email,
+                        'response' => $recaptchaResponse->json(),
+                    ]);
+
+                    return back()->withErrors([
+                        'g-recaptcha-response' => 'Verifikasi Captcha tidak valid atau telah kadaluarsa. Silakan ulangi verifikasi.',
+                    ])->onlyInput('email');
+                }
+            } catch (\Exception $e) {
+                Log::error('reCAPTCHA connection error: ' . $e->getMessage());
+            }
+        }
 
         $user = User::where('email', $request->email)->first();
 
